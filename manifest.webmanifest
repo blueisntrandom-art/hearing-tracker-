@@ -1,0 +1,11 @@
+{
+  "name": "Hearing Tracker",
+  "short_name": "Hearing",
+  "description": "A quiet, personal library for tracking spiritual lectures.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101713",
+  "theme_color": "#101713",
+  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
