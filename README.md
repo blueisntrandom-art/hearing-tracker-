@@ -1,25 +1,21 @@
-# Hearing Tracker
+# Lecture Paths / Hearing Tracker
 
-A minimal mobile-first PWA for organising lecture hearing paths and resuming direct audio files.
+PWA for radheshyamdas.com lecture folders.
 
-## Current prototype
+- Paste a folder URL; recursively load subfolders.
+- Stream audio from the site's /api/audio/{audio_id} endpoint.
+- IndexedDB stores paths, lecture metadata and progress on this device only.
+- Save position during playback and on pause/seek/background/pagehide.
+- Last played lecture is current; auto-complete at 95% or ended; manual completion/undo.
+- Media Session metadata and lock-screen transport controls.
+- Export/import JSON progress backups.
+- Service worker caches app shell only; never caches audio.
 
-- Create named hearing paths.
-- Add lectures using a title and a **direct audio file URL**.
-- Automatically save playback position while the in-app audio player is active.
-- Resume from the saved position.
-- Mark lectures complete manually or automatically when the audio ends.
-- Store the library locally in the browser.
-- Install as a PWA and cache the app shell for offline access.
-
-## Important limitation
-
-This first version cannot inspect playback inside a separate Radha Shyam Prabhu website tab. Browsers isolate websites from each other. To track that site's embedded player automatically, we need to inspect its player and choose a compatible integration (for example, a site-supported media URL or a browser extension). Do not assume background JavaScript runs continuously. The browser's media playback may continue in the background, but progress updates can be throttled when the app is suspended.
+## Required setup
+GitHub Pages is static and cannot fetch the source HTML directly because radheshyamdas.com does not provide browser CORS headers. Deploy worker/site-index.js as a Cloudflare Worker, then open Settings in the app and paste its workers.dev URL. The Worker only permits https://www.radheshyamdas.com, stores no user data and caches parsed folders for six hours.
 
 ## Deploy
+Set GitHub Settings → Pages → Source to GitHub Actions. The app will be at https://blueisntrandom-art.github.io/hearing-tracker-/ .
 
-The included GitHub Actions workflow deploys the static app to GitHub Pages on pushes to `main`. In repository settings, set Pages to **GitHub Actions** if it is not selected automatically.
-
-## Data
-
-All paths and progress are stored in this browser's local storage. They are not synced across devices or backed up to GitHub.
+## Validation still required
+Test the parser on the Radhanath Swami folder, a nested semester folder, and the largest Srila Prabhupada folder. Confirm order and pagination. Test locked audio and Android background playback on the installed PWA. This is an implementation milestone, not a verified production release.
