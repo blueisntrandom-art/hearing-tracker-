@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101713">
+  <meta name="description" content="A quiet, personal library for tracking spiritual lectures.">
+  <title>Hearing Tracker</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Hearing Tracker home"><span class="brand-mark">H</span><span>Hearing Tracker</span></a>
+      <button class="icon-button" id="installButton" hidden aria-label="Install app" title="Install app">↓</button>
+    </header>
+    <section id="homeView" class="view">
+      <div class="intro">
+        <p class="eyebrow">YOUR PERSONAL LIBRARY</p>
+        <h1>Continue where<br>you left off.</h1>
+        <p class="subtle">Keep your hearing paths organised, without the clutter.</p>
+      </div>
+      <div class="section-heading"><h2>Saved paths</h2><span id="pathCount" class="muted-count">0</span></div>
+      <div id="pathList" class="path-list"></div>
+      <button id="addPathButton" class="add-path"><span>＋</span> Add a hearing path</button>
+      <p class="footnote">Your library is saved on this device.</p>
+    </section>
+
+    <section id="detailView" class="view" hidden>
+      <button id="backButton" class="back-button">← Library</button>
+      <div class="detail-header">
+        <p class="eyebrow">HEARING PATH</p>
+        <h1 id="detailTitle"></h1>
+        <p id="progressText" class="subtle"></p>
+        <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      </div>
+      <div id="lectureList" class="lecture-list"></div>
+      <button id="addLectureButton" class="add-path"><span>＋</span> Add a lecture</button>
+    </section>
+
+    <section id="playerView" class="view" hidden>
+      <button id="playerBackButton" class="back-button">← Back to path</button>
+      <p class="eyebrow">NOW HEARING</p>
+      <h1 id="playerTitle"></h1>
+      <p class="subtle" id="playerPath"></p>
+      <div class="player-card">
+        <div class="record-art">♫</div>
+        <audio id="audioPlayer" controls preload="metadata"></audio>
+        <p id="playerStatus" class="player-status">Progress saves automatically while this player is open.</p>
+        <button id="completeButton" class="complete-button">✓ Mark as completed</button>
+      </div>
+      <p class="footnote">For reliable automatic tracking, play a direct audio URL here. Opening a lecture webpage separately cannot be monitored by this PWA.</p>
+    </section>
+  </main>
+
+  <dialog id="pathDialog">
+    <form method="dialog" id="pathForm">
+      <div class="dialog-heading"><h2>New hearing path</h2><button class="close-button" value="cancel" aria-label="Close">×</button></div>
+      <label for="pathName">Name</label><input id="pathName" maxlength="80" placeholder="Radhanath Swami Maharaj Archive" required>
+      <label for="pathSource">Starting page (optional)</label><input id="pathSource" type="url" placeholder="https://…">
+      <div class="dialog-actions"><button class="secondary-button" value="cancel">Cancel</button><button class="primary-button" id="savePathButton" value="default">Save path</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="lectureDialog">
+    <form method="dialog" id="lectureForm">
+      <div class="dialog-heading"><h2>Add a lecture</h2><button class="close-button" value="cancel" aria-label="Close">×</button></div>
+      <label for="lectureName">Lecture name</label><input id="lectureName" maxlength="100" placeholder="Lecture title" required>
+      <label for="lectureUrl">Direct audio URL</label><input id="lectureUrl" type="url" placeholder="https://…/lecture.mp3" required>
+      <p class="dialog-note">Use the audio file URL, not the webpage URL, for playback and automatic progress tracking in this prototype.</p>
+      <div class="dialog-actions"><button class="secondary-button" value="cancel">Cancel</button><button class="primary-button" id="saveLectureButton" value="default">Add lecture</button></div>
+    </form>
+  </dialog>
+  <script src="./app.js"></script>
+</body>
+</html>
