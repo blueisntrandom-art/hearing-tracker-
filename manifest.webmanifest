@@ -1,11 +1,18 @@
 {
-  "name": "Hearing Tracker",
-  "short_name": "Hearing",
-  "description": "A quiet, personal library for tracking spiritual lectures.",
+  "name": "Lecture Paths",
+  "short_name": "Paths",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#101713",
-  "theme_color": "#101713",
-  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+  "orientation": "portrait",
+  "theme_color": "#141311",
+  "background_color": "#141311",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
