@@ -1,78 +1,23 @@
-const STORAGE_KEY = "hearing-tracker-v1";
-const $ = (id) => document.getElementById(id);
-let state = loadState();
-let activePathId = null;
-let activeLectureId = null;
-let deferredInstall = null;
-
-function loadState(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY))||{paths:[]}}catch{return{paths:[]}}}
-function persist(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}
-function id(){return crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)}
-function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function currentPath(){return state.paths.find(p=>p.id===activePathId)}
-function currentLecture(){const p=currentPath();return p?.lectures.find(l=>l.id===activeLectureId)}
-function show(view){["homeView","detailView","playerView"].forEach(v=>$(v).hidden=v!==view)}
-function renderHome(){
-  $("pathCount").textContent=state.paths.length;
-  $("pathList").innerHTML=state.paths.length?state.paths.map(p=>{const done=p.lectures.filter(l=>l.completed).length;return `<button class="path-card" data-path="${p.id}"><span><strong>${escapeHtml(p.name)}</strong><small>${p.lectures.length?done+" of "+p.lectures.length+" lectures completed":"No lectures added yet"}</small></span><span class="path-arrow">›</span></button>`}).join(""):'<div class="empty-state">Your hearing library is empty.<br>Add your first path to begin.</div>';
-  document.querySelectorAll("[data-path]").forEach(b=>b.addEventListener("click",()=>openPath(b.dataset.path)));
-}
-function openPath(pathId){activePathId=pathId;renderPath();show("detailView")}
-function renderPath(){
-  const p=currentPath();if(!p)return;
-  $("detailTitle").textContent=p.name;
-  const done=p.lectures.filter(l=>l.completed).length;
-  $("progressText").textContent=p.lectures.length?done+" of "+p.lectures.length+" lectures completed":"No lectures added yet";
-  $("progressFill").style.width=p.lectures.length?(done/p.lectures.length*100)+"%":"0%";
-  const current=p.lectures.find(l=>!l.completed);
-  $("lectureList").innerHTML=p.lectures.length?p.lectures.map(l=>{
-    const cls=l.completed?"done":l.id===current?.id?"current":"";
-    const symbol=l.completed?"✓":l.id===current?.id?"▶":"·";
-    const detail=l.completed?"Completed":l.id===current?.id?"CURRENT LECTURE":l.position>0?"Saved at "+formatTime(l.position):"Not started";
-    return `<button class="lecture-row ${cls}" data-lecture="${l.id}"><span class="lecture-symbol">${symbol}</span><span class="lecture-copy"><strong>${escapeHtml(l.name)}</strong><small>${detail}</small></span><span class="lecture-chevron">›</span></button>`
-  }).join(""):'<div class="empty-state">No lectures in this path yet.<br>Add a direct audio link to get started.</div>';
-  document.querySelectorAll("[data-lecture]").forEach(b=>b.addEventListener("click",()=>openLecture(b.dataset.lecture)));
-}
-function formatTime(seconds){if(!Number.isFinite(seconds))return"0:00";const s=Math.floor(seconds);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
-function openLecture(lectureId){
-  const l=currentPath()?.lectures.find(x=>x.id===lectureId);if(!l)return;
-  activeLectureId=lectureId;$("playerTitle").textContent=l.name;$("playerPath").textContent=currentPath().name;
-  const audio=$("audioPlayer");audio.src=l.url;
-  audio.onloadedmetadata=()=>{if(l.position>0&&l.position<audio.duration-2)audio.currentTime=l.position};
-  $("playerStatus").textContent=l.completed?"Already marked completed. You can replay it.":"Progress saves automatically while this player is open.";
-  $("completeButton").textContent=l.completed?"✓ Completed — mark again":"✓ Mark as completed";
-  show("playerView");
-}
-function savePosition(){
-  const l=currentLecture(),a=$("audioPlayer");if(!l||!Number.isFinite(a.currentTime))return;
-  l.position=a.currentTime;persist();
-}
-function markComplete(){
-  const l=currentLecture();if(!l)return;l.completed=true;l.position=0;persist();
-  $("playerStatus").textContent="Wonderful! One more lecture completed.";
-  $("completeButton").textContent="✓ Completed";
-  renderPath();
-}
-$("addPathButton").onclick=()=>{$("pathName").value="";$("pathSource").value="";$("pathDialog").showModal();$("pathName").focus()};
-$("savePathButton").onclick=e=>{
-  e.preventDefault();const name=$("pathName").value.trim();if(!name)return;
-  state.paths.push({id:id(),name,source:$("pathSource").value.trim(),lectures:[]});persist();$("pathDialog").close();renderHome();
-};
-$("addLectureButton").onclick=()=>{$("lectureName").value="";$("lectureUrl").value="";$("lectureDialog").showModal();$("lectureName").focus()};
-$("saveLectureButton").onclick=e=>{
-  e.preventDefault();const name=$("lectureName").value.trim(),url=$("lectureUrl").value.trim();if(!name||!url)return;
-  try{new URL(url)}catch{return}
-  currentPath().lectures.push({id:id(),name,url,position:0,completed:false});persist();$("lectureDialog").close();renderPath();
-};
-$("backButton").onclick=()=>{renderHome();show("homeView")};
-$("playerBackButton").onclick=()=>{savePosition();$("audioPlayer").pause();renderPath();show("detailView")};
-$("completeButton").onclick=markComplete;
-$("audioPlayer").addEventListener("timeupdate",()=>{const a=$("audioPlayer");if(a.currentTime>0&&Math.floor(a.currentTime)%5===0)savePosition()});
-$("audioPlayer").addEventListener("pause",savePosition);
-$("audioPlayer").addEventListener("ended",()=>{markComplete();const p=currentPath(),i=p.lectures.findIndex(l=>l.id===activeLectureId),next=p.lectures.slice(i+1).find(l=>!l.completed);if(next){$("playerStatus").textContent="Wonderful! Lecture completed. The next lecture is ready in your path."}});
-document.addEventListener("visibilitychange",()=>{if(document.hidden)savePosition()});
-window.addEventListener("pagehide",savePosition);
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("installButton").hidden=false});
-$("installButton").onclick=async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$("installButton").hidden=true};
-if("serviceWorker"in navigator&&location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.error))}
-renderHome();show("homeView");
+const DB="lecture-paths-v1", $=id=>document.getElementById(id);let db,paths=[],activePath=null,activeLecture=null,workerUrl=localStorage.getItem("siteIndexUrl")||"",audio=$("audioPlayer"),installPrompt=null,lastSave=0;
+const esc=s=>String(s??"").replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","\'":"&#39;"}[c]));const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();
+function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{for(const s of ["paths","lectures","progress"])r.result.createObjectStore(s,{keyPath:s==="progress"?"lectureId":"id"})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function all(s){return new Promise((ok,no)=>{let r=db.transaction(s).objectStore(s).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}function put(s,v){return new Promise((ok,no)=>{let r=db.transaction(s,"readwrite").objectStore(s).put(v);r.onsuccess=ok;r.onerror=()=>no(r.error)})}
+async function refresh(){paths=await all("paths");let ls=await all("lectures"),ps=await all("progress");paths.forEach(p=>{p.lectures=ls.filter(l=>l.pathId===p.id).sort((a,b)=>a.orderIndex-b.orderIndex);p.lectures.forEach(l=>l.progress=ps.find(q=>q.lectureId===l.id)||{positionSec:0,completed:false})})}
+function show(id){["homeView","detailView","playerView"].forEach(v=>$(v).hidden=v!==id)}function fmt(n){n=Math.max(0,Math.floor(n||0));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0")}function done(p){return p.lectures.filter(l=>l.progress.completed).length}
+async function home(){await refresh();paths.sort((a,b)=>(b.lastPlayedAt||b.lastOpenedAt||0)-(a.lastPlayedAt||a.lastOpenedAt||0));$("pathCount").textContent=paths.length;$("pathList").innerHTML=paths.length?paths.map(p=>{let n=p.lectures.length,d=done(p),c=p.lectures.find(l=>l.id===p.lastPlayedLectureId);return '<button class="path-card" data-path="'+p.id+'"><span><strong>'+esc(p.name)+'</strong><small>'+d+" of "+n+" heard"+(c?" · "+esc(c.title):"")+'</small><i class="tile-progress"><b style="width:'+(n?d/n*100:0)+'%"></b></i></span><span class="path-arrow">›</span></button>'}).join(""):'<div class="empty-state">Save a lecture series from radheshyamdas.com to start hearing.</div>';document.querySelectorAll("[data-path]").forEach(b=>b.onclick=()=>openPath(b.dataset.path))}
+async function openPath(id){activePath=paths.find(p=>p.id===id);activePath.lastOpenedAt=Date.now();await put("paths",activePath);await series();show("detailView")}
+async function series(){await refresh();activePath=paths.find(p=>p.id===activePath.id)||activePath;let p=activePath,d=done(p),c=p.lectures.find(l=>l.id===p.lastPlayedLectureId);$("detailTitle").textContent=p.name;$("progressText").textContent=d+" of "+p.lectures.length+" heard";$("progressFill").style.width=(p.lectures.length?d/p.lectures.length*100:0)+"%";$("currentCard").hidden=!c;if(c){$("currentTitle").textContent=c.title;$("currentTime").textContent=c.progress.durationSec?fmt(c.progress.positionSec)+" of "+fmt(c.progress.durationSec)+" · "+fmt(c.progress.durationSec-c.progress.positionSec)+" left":"Not started";$("resumeButton").onclick=()=>play(c)}$("lectureList").innerHTML=p.lectures.map(l=>{let q=l.progress,cl=q.completed?"done":l.id===p.lastPlayedLectureId?"current":"other";return '<div class="lecture-row '+cl+'"><button class="lecture-main" data-play="'+l.id+'"><span class="lecture-symbol">'+(q.completed?"✓":cl==="current"?"▶":"○")+'</span><span class="lecture-copy"><strong>'+esc(l.title)+'</strong><small>'+esc([l.sectionName,l.recordedAt&&l.recordedAt.slice(0,10),l.venue].filter(Boolean).join(" · "))+(q.positionSec&&!q.completed?" · "+fmt(q.positionSec)+" heard":"")+'</small></span></button><button class="row-menu" data-toggle="'+l.id+'">'+(q.completed?"Undo":"✓")+"</button></div>"}).join("");document.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>play(p.lectures.find(l=>l.id===b.dataset.play)));document.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=()=>toggle(p.lectures.find(l=>l.id===b.dataset.toggle)))}
+async function index(url){if(!workerUrl)throw Error("Set the site-index Worker URL in Settings.");let u=new URL(url);if(u.hostname!=="www.radheshyamdas.com")throw Error("Use a www.radheshyamdas.com folder link.");let r=await fetch(workerUrl+"?url="+encodeURIComponent(u.href));if(!r.ok)throw Error("Site index error "+r.status);return r.json()}
+async function inspect(){let url=$("folderUrl").value.trim();$("addStatus").textContent="Reading folder and subfolders…";$("inspectFolder").disabled=true;try{let root=await index(url),list=[],seen=new Set();async function walk(node,depth){if(seen.has(node.url))return;seen.add(node.url);let d=depth===0?root:await index(node.url);$("addStatus").textContent="Loading "+(d.folder?.name||node.name)+" · "+seen.size+" folder(s)";(d.lectures||[]).forEach(l=>list.push({id:String(l.id),audioId:l.audioId,title:l.title,speaker:l.speaker,venue:l.venue,recordedAt:l.recordedAt,sectionName:d.folder?.name||node.name,orderIndex:list.length}));for(let s of d.subfolders||[])await walk(s,depth+1)}await walk({url,name:root.folder?.name||"Folder"},0);if(!list.length)throw Error("No public audio lectures found.");window.pending={url,root,list};$("pathName").value=root.folder?.name||"New path";$("previewText").textContent="Found "+seen.size+" folder(s) · "+list.length+" audio lectures";$("addDialog").close();$("nameDialog").showModal()}catch(e){$("addStatus").textContent=e.message}finally{$("inspectFolder").disabled=false}}
+async function savePath(){let n=$("pathName").value.trim(),x=window.pending;if(!n||!x)return;let p={id:uid(),name:n,rootUrl:x.url,createdAt:Date.now()};await put("paths",p);for(let l of x.list)await put("lectures",{...l,pathId:p.id});window.pending=null;$("nameDialog").close();await home();openPath(p.id)}
+async function toggle(l){let q={...l.progress,lectureId:l.id,completed:!l.progress.completed,manual:!l.progress.completed,completedAt:!l.progress.completed?Date.now():null,updatedAt:Date.now()};await put("progress",q);await series()}
+async function play(l){activeLecture=l;await refresh();activePath=paths.find(p=>p.id===l.pathId)||activePath;let q=l.progress||{};$("playerTitle").textContent=l.title;$("playerPath").textContent=activePath.name+" · "+(l.sectionName||"");$("playerStatus").textContent="Progress saves automatically.";let src="https://www.radheshyamdas.com/api/audio/"+encodeURIComponent(l.audioId);if(audio.src!==src){audio.src=src;audio.load()}audio.onloadedmetadata=()=>{if(q.positionSec>0&&q.positionSec<audio.duration-5)audio.currentTime=q.positionSec;save()};$("completeButton").textContent=q.completed?"✓ Completed · undo":"✓ Mark as completed";$("completeButton").onclick=()=>toggle(activeLecture);show("playerView");activePath.lastPlayedLectureId=l.id;activePath.lastPlayedAt=Date.now();await put("paths",activePath);media(l);try{await audio.play()}catch{$("playerStatus").textContent="Tap play to start."}}
+async function save(){if(!activeLecture||!Number.isFinite(audio.currentTime)||Date.now()-lastSave<4500)return;lastSave=Date.now();let old=(await all("progress")).find(p=>p.lectureId===activeLecture.id)||{},duration=Number.isFinite(audio.duration)?audio.duration:old.durationSec||0,q={lectureId:activeLecture.id,positionSec:audio.currentTime,durationSec:duration,completed:old.completed||false,manual:old.manual||false,updatedAt:Date.now()};if(duration&&audio.currentTime/duration>=.95&&!q.completed){q.completed=true;q.manual=false;q.completedAt=Date.now();$("playerStatus").textContent="Wonderful! Lecture completed."}await put("progress",q);if(navigator.mediaSession&&duration)try{navigator.mediaSession.setPositionState({duration,playbackRate:audio.playbackRate,position:Math.min(q.positionSec,duration)})}catch{}}
+function media(l){if(!navigator.mediaSession)return;navigator.mediaSession.metadata=new MediaMetadata({title:l.title,artist:l.speaker||"Radha Shyam Prabhu",album:activePath.name,artwork:[{src:"./icon.svg",sizes:"any",type:"image/svg+xml"}]});let h={play:()=>audio.play(),pause:()=>audio.pause(),seekbackward:()=>audio.currentTime=Math.max(0,audio.currentTime-15),seekforward:()=>audio.currentTime=Math.min(audio.duration||Infinity,audio.currentTime+30),seekto:d=>{if(d.seekTime!=null)audio.currentTime=d.seekTime}};for(let k in h)try{navigator.mediaSession.setActionHandler(k,h[k])}catch{}}
+async function next(){let i=activePath.lectures.findIndex(l=>l.id===activeLecture.id),n=activePath.lectures.slice(i+1).find(l=>!l.progress.completed);if(n)play(n)}
+audio.addEventListener("timeupdate",save);["pause","seeked","ratechange"].forEach(e=>audio.addEventListener(e,save));audio.addEventListener("ended",async()=>{let old=(await all("progress")).find(p=>p.lectureId===activeLecture.id)||{};await put("progress",{...old,lectureId:activeLecture.id,positionSec:audio.duration,durationSec:audio.duration,completed:true,manual:false,completedAt:Date.now(),updatedAt:Date.now()});$("playerStatus").textContent="Wonderful! One more lecture completed.";if($("autoNext").checked)next()});document.addEventListener("visibilitychange",()=>{if(document.hidden)save()});addEventListener("pagehide",save);
+$("addPathButton").onclick=()=>{$("folderUrl").value="";$("addStatus").textContent="";$("addDialog").showModal()};$("inspectFolder").onclick=inspect;$("savePath").onclick=savePath;$("backButton").onclick=()=>{audio.pause();home();show("homeView")};$("playerBackButton").onclick=()=>{save();show("detailView");series()};$("settingsButton").onclick=()=>{$("workerUrl").value=workerUrl;$("settingsDialog").showModal()};$("saveSettings").onclick=()=>{workerUrl=$("workerUrl").value.trim().replace(/\/$/,"");localStorage.setItem("siteIndexUrl",workerUrl);$("settingsDialog").close()};
+$("speedSelect").onchange=()=>audio.playbackRate=Number($("speedSelect").value);$("back15").onclick=()=>audio.currentTime=Math.max(0,audio.currentTime-15);$("forward30").onclick=()=>audio.currentTime=Math.min(audio.duration||Infinity,audio.currentTime+30);
+$("exportButton").onclick=async()=>{let data={paths:await all("paths"),lectures:await all("lectures"),progress:await all("progress")},a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.download="hearing-tracker-backup.json";a.click();URL.revokeObjectURL(a.href)};$("importInput").onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());for(let s of ["paths","lectures","progress"])for(let v of d[s]||[])await put(s,v);await home();alert("Backup imported.")}catch{alert("Invalid backup file.")}e.target.value=""};
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;$("installButton").hidden=false});$("installButton").onclick=async()=>{if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$("installButton").hidden=true}};if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.error));
+(async()=>{db=await openDB();await home();show("homeView")})().catch(e=>{$("pathList").textContent="Could not open local library: "+e.message});
